@@ -1,7 +1,7 @@
 // English. Dutch is the source language; keys are the Dutch texts as shown on screen. {} = variable part.
 import { CARDS } from "../cards.js";
 import { KAARTEN_EN } from "./en-kaarten.js";
-import { KERN_EN, kaartWoorden } from "../kern/taal-en.js";
+import { KERN_EN, kaartWoorden, samen } from "../kern/taal-en.js";
 
 export const UI = {
   "(al uitgesteld)": "(already postponed)", "(overdag samen) en": "(daytime together) and", "(thuis, kids op bed),": "(at home, kids in bed),",
@@ -145,6 +145,5 @@ export const UI = {
 export function woordenboek() {
   const d = { ...KERN_EN, ...UI };
   d.__deel = { "en": "and", "Lieve woorden": "Kind words", "Tijd samen": "Time together", "Cadeautjes": "Little gifts", "Iets voor me doen": "Doing something for me", "Aanraking": "Touch", "Groen": "Green", "Oranje": "Orange", "Rood": "Red", "gratis": "free", "tot €25": "up to €25", "tot €75": "up to €75" };
-  Object.assign(d, kaartWoorden(CARDS, KAARTEN_EN));
-  return d;
+  return samen(kaartWoorden(CARDS, KAARTEN_EN), d);
 }
