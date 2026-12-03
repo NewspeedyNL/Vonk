@@ -1,3 +1,4 @@
+import { esc, lokaalHtml } from "./kern/util.js";
 import { CARDS, KLEUREN, TALEN } from "./cards.js";
 import { maakKaart } from "./kern/kaart.js";
 import { gewichten, verwerkCijfer } from "./engine.js";
@@ -9,7 +10,6 @@ import { UITLEG } from "./uitleg.js";
 // ---------- helpers ----------
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => document.querySelectorAll(s);
-const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const K = Object.fromEntries(KLEUREN.map((k) => [k.id, k]));
 const TAAL = Object.fromEntries(TALEN);
 const fmtDag = (d) => new Date(d + "T12:00:00").toLocaleDateString("nl-NL", { weekday: "short", day: "numeric", month: "short" });
@@ -43,7 +43,7 @@ const REGELS = `<ul style="margin:6px 0;padding-left:20px">
 
 // ---------- vragenlijst (A, dan B, dan samen) ----------
 function screenWelkom() {
-  shell(`<div class="panel"><b>Welkom bij Vonk</b><p>Een spel voor jullie twee, op één telefoon. Om de beurt trek je een geheime opdracht om de ander blij te maken.</p>${REGELS}
+  shell(`${lokaalHtml({ app: "Vonk", wat: "jullie profielen, opdrachten en cijfers" })}<div class="panel"><b>Welkom bij Vonk</b><p>Een spel voor jullie twee, op één telefoon. Om de beurt trek je een geheime opdracht om de ander blij te maken.</p>${REGELS}
     <p class="hint">Eerst vullen jullie allebei een paar vragen in (±3 minuten). Alles blijft op deze telefoon.</p></div>
     <button class="btn gold" id="go">Beginnen</button>`, { nav: false });
   $("#go").onclick = () => screenVraag({}, []);
