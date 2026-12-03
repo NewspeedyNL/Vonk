@@ -2,7 +2,8 @@ import { CARDS, KLEUREN, TALEN } from "./cards.js";
 import { gewichten, verwerkCijfer } from "./engine.js";
 import { DB, kvGet, kvSet } from "./store.js";
 import { VRAGEN, titel, volgende, voortgang, antwoordFout, profiel as maakProfiel } from "./vragenlijst.js";
-import { QUOTA, ander, isoDag, plusDagen, resterend, jokersOver, magUitstellen, uitstellen, teLaat, kiesKaart, stats, validBackup } from "./logic.js";
+import { QUOTA, ander, isoDag, plusDagen, resterend, jokersOver, magUitstellen, uitstellen, teLaat, kiesKaart, stats, validBackup, backupNodig } from "./logic.js";
+import { UITLEG } from "./uitleg.js";
 
 // ---------- helpers ----------
 const $ = (s) => document.querySelector(s);
@@ -12,6 +13,7 @@ const K = Object.fromEntries(KLEUREN.map((k) => [k.id, k]));
 const TAAL = Object.fromEntries(TALEN);
 const fmtDag = (d) => new Date(d + "T12:00:00").toLocaleDateString("nl-NL", { weekday: "short", day: "numeric", month: "short" });
 const getProfiel = () => kvGet("profiel", null);
+const allCards = async () => [...CARDS, ...(await DB.all("custom"))];
 const getOpen = () => kvGet("open", []);
 const getRonde = () => kvGet("ronde", 1);
 const getLearned = () => kvGet("learned", { A: {}, B: {} });
@@ -22,7 +24,7 @@ const naam = (p, x) => p?.personen?.[x]?.naam || x;
 const sterren = (n) => "★".repeat(n) + "☆".repeat(5 - n);
 
 function shell(html, { title = "Vonk", sub = "houd het vuurtje brandend", nav = true } = {}) {
-  $("#app").innerHTML = `<header class="top"><span class="spark" style="top:14px;right:40px">✦</span><span class="spark" style="top:44px;right:90px;font-size:8px">✦</span>
+  $("#app").innerHTML = `<header class="top"><img class="hlogo" src="icons/logo.svg" alt="">
     <h1>${esc(title)}</h1><p>${esc(sub)}</p></header><main class="fade">${html}</main>
     ${nav ? `<nav class="bottom">${[["spel", "🔥", "Spel"], ["logboek", "📔", "Logboek"], ["inzicht", "📈", "Inzicht"], ["meer", "⋯", "Meer"]]
       .map(([k, i, l]) => `<button data-tab="${k}" class="${tab === k ? "on" : ""}"><span>${i}</span>${l}</button>`).join("")}</nav>` : ""}`;
@@ -78,8 +80,8 @@ function screenVraag(a, hist) {
 // ---------- spel ----------
 async function screenSpel() {
   const p = await getProfiel(); if (!p) return screenWelkom();
-  const [logs, open, ronde, jokers] = [await DB.all("logs"), await getOpen(), await getRonde(), await kvGet("jokers", [])];
-  shell(["A", "B"].map((x) => `<div class="panel"><b>${esc(naam(p, x))}</b> <span class="hint">trekt voor ${esc(naam(p, ander(x)))}</span>
+  const [logs, open, ronde, jokers, banners] = [await DB.all("logs"), await getOpen(), await getRonde(), await kvGet("jokers", []), await bannersHtml()];
+  shell(banners + ["A", "B"].map((x) => `<div class="panel"><b>${esc(naam(p, x))}</b> <span class="hint">trekt voor ${esc(naam(p, ander(x)))}</span>
       <div class="opts">${KLEUREN.map((k) => `<span class="chip" style="color:${k.kleur};border-color:${k.kleur}55">${k.icoon} nog ${resterend(x, k.id, logs, open, ronde)}/${QUOTA[k.id]}</span>`).join("")}
         <span class="chip" style="color:var(--grey);border-color:#ddd">🃏 joker: ${jokersOver(x, jokers)}</span></div>
       <button class="btn gold" data-trek="${x}">🔥 ${esc(naam(p, x))} trekt een kaart</button></div>`).join("") +
@@ -87,6 +89,7 @@ async function screenSpel() {
         <div class="dot" style="background:${K[o.kleur].kleur}22">${K[o.kleur].icoon}</div>
         <div><b>Van ${esc(naam(p, o.door))}</b><div class="d">${fmtDag(o.gepland)}${o.uitgesteld ? " · uitgesteld" : ""}${teLaat(o) ? " · <b class='down'>te laat</b>" : ""}</div></div><span class="delta">›</span></div>`).join("")}</div>` : ""),
   { sub: `ronde ${ronde}` });
+  bindBanners();
   $$("[data-trek]").forEach((b) => (b.onclick = () => screenKleur(b.dataset.trek)));
   $$("[data-open]").forEach((b) => (b.onclick = () => screenWieBenJij(open.find((o) => o.id === b.dataset.open))));
 }
@@ -111,10 +114,10 @@ async function screenNietKijken(door, kleur, joker = null) {
 
 /** joker = { vervangt: open-item, skip: [nrs] } bij ruilen. */
 async function trek(door, kleur, joker = null) {
-  const [p, logs, open, learned] = [await getProfiel(), await DB.all("logs"), await getOpen(), await getLearned()];
+  const [p, logs, open, learned, cards] = [await getProfiel(), await DB.all("logs"), await getOpen(), await getLearned(), await allCards()];
   const ontvanger = ander(door);
-  const weights = gewichten(CARDS, p.personen[ontvanger], p.samen, learned[ontvanger]);
-  const c = kiesKaart(CARDS, { kleur, weights, gedaan: logs.filter((l) => l.door === door).map((l) => l.nr), bezet: open.map((o) => o.nr), skip: joker?.skip || [] });
+  const weights = gewichten(cards, p.personen[ontvanger], p.samen, learned[ontvanger]);
+  const c = kiesKaart(cards, { kleur, weights, gedaan: logs.filter((l) => l.door === door).map((l) => l.nr), bezet: open.map((o) => o.nr), skip: joker?.skip || [] });
   if (!c) { alert("Geen kaart meer beschikbaar in deze kleur."); return route(); }
   showCard(c, door, joker);
 }
@@ -163,7 +166,8 @@ async function screenWieBenJij(o) {
 
 async function screenOpen(o) {
   const [p, jokers] = [await getProfiel(), await kvGet("jokers", [])];
-  const c = CARDS.find((k) => k.nr === o.nr);
+  const c = (await allCards()).find((k) => k.nr === o.nr);
+  if (!c) { alert("Deze kaart bestaat niet meer."); await kvSet("open", (await getOpen()).filter((x) => x.id !== o.id)); return route(); }
   shell(`${kaartHtml(c, `<p class="hint" style="margin-top:10px">Gepland: ${fmtDag(o.gepland)}${o.uitgesteld ? " (al uitgesteld)" : ""}${teLaat(o) ? " · te laat!" : ""}</p>`)}
     <button class="btn gold" id="klaar">Gedaan! Nu ${esc(naam(p, ander(o.door)))} een cijfer laten geven</button>
     ${magUitstellen(o) ? `<button class="btn ghost" id="uitstel">Uitstellen naar ${fmtDag(plusDagen(o.gepland, 1))} (kan één keer)</button>` : ""}
@@ -210,10 +214,11 @@ async function screenCijfer(o, c) {
 // ---------- logboek en inzicht ----------
 async function screenLogboek() {
   const [p, logs] = [await getProfiel(), (await DB.all("logs")).sort((x, y) => y.datum.localeCompare(x.datum))];
-  shell(logs.length ? logs.map((l) => `<div class="panel log"><div class="dot" style="background:${K[l.kleur].kleur}22">${K[l.kleur].icoon}</div>
+  shell(logs.length ? logs.map((l) => `<div class="panel log" data-log="${l.id}"><div class="dot" style="background:${K[l.kleur].kleur}22">${K[l.kleur].icoon}</div>
       <div><b>${esc(l.titel)}</b><div class="d">${new Date(l.datum).toLocaleDateString("nl-NL", { day: "numeric", month: "short", year: "numeric" })} · ${esc(naam(p, l.door))} → ${esc(naam(p, l.voor))} · ${sterren(l.score)}</div>
       ${l.notitie ? `<div class="d" style="white-space:pre-wrap">"${esc(l.notitie)}"</div>` : ""}</div></div>`).join("")
     : `<div class="panel hint">Nog leeg. Trek je eerste kaart.</div>`, { title: "Logboek", sub: `${logs.length} vonken` });
+  $$("[data-log]").forEach((b) => (b.onclick = async () => { if (confirm("Deze vonk uit het logboek verwijderen?")) { await DB.del("logs", +b.dataset.log); route(); } }));
 }
 
 async function screenInzicht() {
@@ -232,17 +237,53 @@ async function screenInzicht() {
   }).join(""), { title: "Inzicht", sub: "wat werkt bij wie" });
 }
 
+// ---------- uitleg en herinneringen ----------
+function screenUitleg() {
+  shell(UITLEG.map((s, i) => `<details class="panel"${i === 0 ? " open" : ""}><summary>${s.titel}</summary>${s.html}</details>`).join("") +
+    `<button class="btn gold" id="uitleg-ok">Begrepen</button>`, { title: "Uitleg", sub: "zo werkt het", nav: false });
+  $("#uitleg-ok").onclick = async () => { await kvSet("uitlegGezien", true); route(); };
+}
+async function bannersHtml() {
+  const [gezien, logs, laatste] = [await kvGet("uitlegGezien", false), await DB.all("logs"), await kvGet("laatsteBackup", null)];
+  return (gezien ? "" : `<div class="panel" style="border-left:6px solid var(--gold)"><b>Nieuw hier?</b><p class="hint" style="margin:6px 0">Lees in 2 minuten hoe het werkt.</p><button class="btn ghost" id="b-uitleg">Uitleg lezen</button></div>`)
+    + (backupNodig(logs.length, laatste) ? `<div class="panel" style="border-left:6px solid var(--gold)"><b>Tijd voor een back-up</b><p class="hint" style="margin:6px 0">${laatste ? "Je laatste back-up is meer dan een maand oud." : "Je hebt nog geen back-up."} Alles staat alleen op deze telefoon.</p><button class="btn ghost" id="b-backup">Back-up downloaden</button></div>` : "");
+}
+function bindBanners() {
+  if ($("#b-uitleg")) $("#b-uitleg").onclick = screenUitleg;
+  if ($("#b-backup")) $("#b-backup").onclick = async () => { await exportBackup(); route(); };
+}
+
 // ---------- meer ----------
 async function screenMeer() {
-  const [ronde, open] = [await getRonde(), await getOpen()];
-  shell(`<div class="panel"><b>Spelregels</b>${REGELS}</div>
+  const [ronde, open, custom] = [await getRonde(), await getOpen(), await DB.all("custom")];
+  const nieuw = { kleur: "G", taal: "t" };
+  shell(`<button class="btn" id="uitleg">📖 Uitleg en spelregels</button>
     <div class="panel"><b>Ronde ${ronde}</b><p class="hint">Een nieuwe ronde zet de tellers weer op ${QUOTA.G}/${QUOTA.O}/${QUOTA.R}. Het logboek blijft.${open.length ? " Open opdrachten blijven staan." : ""}</p>
       <button class="btn ghost" id="ronde">Nieuwe ronde starten</button></div>
+    <div class="panel"><b>💛 Eigen kaart</b><p class="hint" style="margin:4px 0">Let op: je partner kan eigen kaarten hier zien.</p>
+      <label class="l">Titel</label><input type="text" id="t"><label class="l">Opdracht</label><textarea id="o"></textarea>
+      <label class="l">Kleur</label><div class="opts">${KLEUREN.map((k) => `<button data-kl="${k.id}" class="${k.id === nieuw.kleur ? "on" : ""}">${k.icoon} ${k.naam}</button>`).join("")}</div>
+      <label class="l">Liefdestaal</label><div class="opts">${TALEN.map(([id, l]) => `<button data-tl="${id}" class="${id === nieuw.taal ? "on" : ""}">${esc(l)}</button>`).join("")}</div>
+      <label class="l">Minuten</label><input type="text" id="mi" inputmode="numeric" value="30">
+      <button class="btn gold" id="add">Toevoegen</button>
+      ${custom.map((c) => `<div class="log" style="margin-top:10px"><div class="dot" style="background:${K[c.kleur].kleur}22">${K[c.kleur].icoon}</div><div><b>${esc(c.titel)}</b><div class="d">${esc(TAAL[c.taal])}</div></div>
+        <button class="btn ghost small delta" data-delc="${c.nr}">✕</button></div>`).join("")}</div>
     <button class="btn ghost" id="vragen">Vragenlijst opnieuw invullen</button>
     <div class="panel"><b>Back-up</b><div class="hint">Alles staat alleen op deze telefoon.</div>
       <button class="btn ghost" id="exp">⬇️ Back-up downloaden</button>
       <label class="btn ghost" style="text-align:center">⬆️ Back-up terugzetten<input id="imp" type="file" accept="application/json" hidden></label></div>
     <button class="btn ghost" id="reset" style="color:#C62828">Geleerde voorkeuren wissen</button>`, { title: "Meer", sub: "regels en beheer" });
+  $("#uitleg").onclick = screenUitleg;
+  $$("[data-kl]").forEach((b) => (b.onclick = () => { nieuw.kleur = b.dataset.kl; $$("[data-kl]").forEach((x) => x.classList.toggle("on", x === b)); }));
+  $$("[data-tl]").forEach((b) => (b.onclick = () => { nieuw.taal = b.dataset.tl; $$("[data-tl]").forEach((x) => x.classList.toggle("on", x === b)); }));
+  $("#add").onclick = async () => {
+    const t = $("#t").value.trim(), o = $("#o").value.trim(), mi = +$("#mi").value;
+    if (!t || !o) return alert("Vul titel en opdracht in.");
+    if (!(mi > 0)) return alert("Vul het aantal minuten in.");
+    const nr = Math.max(1000, ...custom.map((c) => c.nr)) + 1;
+    await DB.put("custom", { nr, kleur: nieuw.kleur, taal: nieuw.taal, titel: t, opdracht: o, min: mi, budgetNiv: 0, nodig: "-", tags: [] }); route();
+  };
+  $$("[data-delc]").forEach((b) => (b.onclick = async () => { if (confirm("Eigen kaart verwijderen?")) { await DB.del("custom", +b.dataset.delc); route(); } }));
   $("#ronde").onclick = async () => { if (confirm(`Ronde ${ronde + 1} starten?`)) { await kvSet("ronde", ronde + 1); tab = "spel"; route(); } };
   $("#vragen").onclick = () => { if (confirm("Vragenlijst opnieuw? Logboek en geleerde voorkeuren blijven.")) screenVraag({}, []); };
   $("#exp").onclick = exportBackup;
@@ -252,19 +293,21 @@ async function screenMeer() {
 
 const KV = ["profiel", "learned", "open", "ronde", "jokers"];
 async function exportBackup() {
-  const data = { app: "vonk", versie: 1, datum: new Date().toISOString(), logs: await DB.all("logs") };
+  const data = { app: "vonk", versie: 1, datum: new Date().toISOString(), logs: await DB.all("logs"), custom: await DB.all("custom") };
   for (const k of KV) data[k] = await kvGet(k, null);
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: "application/json" }));
   a.download = `vonk-backup-${new Date().toISOString().slice(0, 10)}.json`; a.click();
+  await kvSet("laatsteBackup", new Date().toISOString());
 }
 async function importBackup(file) {
   try {
     const data = JSON.parse(await file.text());
     if (!validBackup(data)) throw new Error("geen Vonk-back-up");
     if (!confirm(`Back-up met ${data.logs.length} vonken terugzetten? Huidige gegevens worden vervangen.`)) return;
-    await DB.clear("logs");
+    await DB.clear("logs"); await DB.clear("custom");
     for (const l of data.logs) await DB.put("logs", l);
+    for (const c of data.custom || []) await DB.put("custom", c);
     for (const k of KV) if (data[k] != null) await kvSet(k, data[k]);
     alert("Back-up teruggezet."); route();
   } catch (e) { alert("Terugzetten mislukt: " + e.message); }

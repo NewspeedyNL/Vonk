@@ -1,26 +1,50 @@
-# Vonk ✦
+<p align="center"><img src="icons/icon-192.png" width="96" alt="Vonk-logo"></p>
 
-Een spel voor twee, op één telefoon: om de beurt trek je een geheime opdracht om je partner blij te maken. Een aftakking van [Gelukspoor](https://gelukspoor.nl).
+# Vonk
 
-Live: **https://vonk.gelukspoor.nl** (onderdeel van [Gelukspoor](https://gelukspoor.nl))
+Een spel voor twee, op één telefoon: om de beurt trek je een geheime opdracht om je partner blij te maken.
+
+**Live: https://vonk.gelukspoor.nl** · Familie: [Gelukspoor](https://github.com/NewspeedyNL/gelukspoor) en [Slaap](https://github.com/NewspeedyNL/slaap)
 
 ## Spelregels
-- 100 kaarten: 🟢 groen (thuis, kids op bed), 🟠 oranje (overdag samen, zonder kids), 🔴 rood (avond uit, oppas).
+- 278 kaarten in drie kleuren (118 groen, 102 oranje, 58 rood): 🟢 **groen** (thuis, kids op bed), 🟠 **oranje** (overdag samen, zonder kids) en 🔴 **rood** (avond uit, met oppas).
 - Per persoon per ronde 20 groen, 20 oranje en 10 rood. Een nieuwe ronde start je via Meer.
-- De opdracht is geheim. Je plant een dag; uitstellen mag één keer met één dag. Eén joker per maand om te ruilen.
-- Na afloop geeft de ander 1 tot 5 sterren. Vonk leert per persoon (liefdestaal, interesses, kaart). Een 1 zet de kaart voor die persoon uit.
+- De opdracht is **geheim**. Je plant een dag. Uitstellen mag **één keer, met één dag**.
+- **Eén joker per maand** om een kaart te ruilen.
+- Na afloop geeft de ander **1 tot 5 sterren**. Een 1 zet de kaart voor die persoon uit.
 
-## Code (geen build, geen dependencies)
+De volledige uitleg staat in de app (Meer → Uitleg en spelregels) en in `uitleg.js`.
+
+## Onderzoek
+De kaarten zijn gebaseerd op relatieonderzoek naar nieuwe dingen samen doen, dankbaarheid, op elkaar ingaan en goed nieuws vieren. Zie [ONDERZOEK.md](ONDERZOEK.md).
+
+## Hoe het leert
+Beide partners vullen op dezelfde telefoon een vragenlijst in: twee liefdestalen, interesses, wat liever niet en hoe ze tegenover verrassingen staan. Samen geven ze een budget op. Een kaart krijgt zijn gewicht van de **ontvanger**: de liefdestaal telt ×1,7 of ×1,4, een interesse ×1,4 en een "liever niet" maakt het gewicht 0. Elk cijfer past het gewicht aan voor die ontvanger, zowel per kaart als per kenmerk (kleur, liefdestaal, duur, tags).
+
+## Privacy
+Geen server, geen accounts, geen tracking. Alles staat in IndexedDB op de telefoon (database `vonk`). De back-up is een JSON-bestand. De app herinnert je eraan als je laatste back-up ouder is dan 30 dagen.
+
+## Code
+Geen build-stap en geen dependencies.
+
 | Bestand | Wat |
 |---|---|
-| `cards.js` | kaarten (`kleur\|taal\|titel\|opdracht\|min\|budget\|nodig\|tags`). **Alleen onderaan toevoegen**: het nummer is de regelpositie. |
-| `logic.js` | spelregels: quota, joker, uitstel, kaart trekken, statistiek |
+| `cards.js` | kaarten (`kleur\|taal\|titel\|opdracht\|min\|budget\|nodig\|tags`). **Alleen onderaan toevoegen**: het nummer is de regelpositie. Eigen kaarten krijgen nr ≥ 1001. |
+| `logic.js` | spelregels: quota, joker, uitstel, kaart trekken, statistiek, back-up-herinnering |
 | `engine.js` | profiel van de ontvanger → gewichten, leren van het cijfer |
-| `vragenlijst.js` | vragen voor persoon A, B en samen; profiel |
-| `store.js` | IndexedDB (`vonk`) |
+| `vragenlijst.js` | vragen voor persoon A, persoon B en samen; profiel |
+| `uitleg.js` | handleiding en spelregels in de app |
+| `store.js` | IndexedDB |
 | `app.js` / `app.html` | UI |
 
-`npm test` draait de unit tests (Node 22), ook automatisch op GitHub Actions. Verhoog na elke wijziging `CACHE` in `sw.js` (`vonk-v2`, …).
+```bash
+npm test   # unit tests (Node 22), draaien ook op GitHub Actions
+```
 
-### Eigen domein
-Het bestand `CNAME` koppelt deze repo aan vonk.gelukspoor.nl. DNS (bij TransIP): CNAME-record `vonk` → `newspeedynl.github.io.`
+Verhoog na elke wijziging `CACHE` in `sw.js` (`vonk-v3`, …).
+
+## Hosting
+GitHub Pages vanaf `main` / `(root)`. Het bestand `CNAME` koppelt de repo aan vonk.gelukspoor.nl. De DNS staat bij TransIP: een CNAME-record `vonk` naar `newspeedynl.github.io.`
+
+## Meedoen
+Eenmansproject. Ideeën voor kaarten en feedback van stellen of relatiecoaches zijn welkom: open een issue of mail naar info@gelukspoor.nl.
