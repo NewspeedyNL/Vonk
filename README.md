@@ -48,3 +48,9 @@ GitHub Pages vanaf `main` / `(root)`. Het bestand `CNAME` koppelt de repo aan vo
 
 ## Meedoen
 Eenmansproject. Ideeën voor kaarten en feedback van stellen of relatiecoaches zijn welkom: open een issue of mail naar info@gelukspoor.nl.
+
+## Licentie
+Code: MIT (`LICENSE`). Kaartteksten en uitleg: CC BY-NC-SA 4.0, met extra toestemming voor professionals om de kaarten met cliënten te gebruiken (`LICENSE-INHOUD.md`). Namen en logo's zijn niet vrijgegeven.
+
+## Gedeelde kern
+`kern/` (kaartstijl en kaartinteractie) is gelijk in Gelukspoor, Vonk en Slaap. Pas hem alleen aan in `NewspeedyNL/gelukspoor/kern` en kopieer hem daarna naar de andere repo's. In Vonk en Slaap waarschuwt GitHub Actions als de kopie afwijkt.

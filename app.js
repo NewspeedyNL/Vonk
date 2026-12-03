@@ -1,4 +1,5 @@
 import { CARDS, KLEUREN, TALEN } from "./cards.js";
+import { maakKaart } from "./kern/kaart.js";
 import { gewichten, verwerkCijfer } from "./engine.js";
 import { DB, kvGet, kvSet } from "./store.js";
 import { VRAGEN, titel, volgende, voortgang, antwoordFout, profiel as maakProfiel } from "./vragenlijst.js";
@@ -123,7 +124,7 @@ async function trek(door, kleur, joker = null) {
 }
 
 const kaartHtml = (c, extra = "") => { const k = K[c.kleur];
-  return `<div class="stage"><div class="flip" id="flip">
+  return `<div class="stage"><div class="flip" id="flip" data-icoon="${k.icoon}">
     <div class="face back" style="background:linear-gradient(160deg,${k.kleur},#2a0a14)"><div style="font-size:38px;color:#FFE7A3">✦</div><div class="logo">Vonk</div><div class="tap">${k.icoon} ${k.naam}</div><div class="tap">tik om te openen</div></div>
     <div class="face frontf"><div class="hd" style="background:${k.kleur}"><small>${k.icoon} ${k.naam} · ${esc(TAAL[c.taal])} · #${c.nr}</small><h2>${esc(c.titel)}</h2></div>
       <div class="bd">${esc(c.opdracht)}${extra}</div>
@@ -137,7 +138,7 @@ async function showCard(c, door, joker) {
       <label class="l">Of kies een dag</label><input type="date" id="dag" min="${vandaag}" max="${plusDagen(vandaag, 30)}" style="width:100%;padding:12px;border:1.5px solid #ddd;border-radius:12px;font:15px system-ui"></div>
     ${jokersOver(door, jokers) ? `<button class="btn ghost" id="joker">🃏 Joker: ruil deze kaart (1 per maand)</button>` : `<p class="hint center">Je joker van deze maand is op.</p>`}</div>`,
   { title: "Jouw opdracht", sub: "geheim", nav: false });
-  $("#flip").onclick = () => { $("#flip").classList.add("open"); setTimeout(() => ($("#acts").style.visibility = "visible"), 450); };
+  maakKaart($("#flip"), { onOpen: () => ($("#acts").style.visibility = "visible") });
   const plan = (dag) => eenmalig(async () => {
     if (!dag) return;
     const item = { id: "o" + Date.now(), nr: c.nr, kleur: c.kleur, door, gepland: dag, uitgesteld: false, getrokken: new Date().toISOString() };
@@ -173,7 +174,7 @@ async function screenOpen(o) {
     ${magUitstellen(o) ? `<button class="btn ghost" id="uitstel">Uitstellen naar ${fmtDag(plusDagen(o.gepland, 1))} (kan één keer)</button>` : ""}
     ${jokersOver(o.door, jokers) ? `<button class="btn ghost" id="joker">🃏 Joker: ruil deze kaart</button>` : ""}
     <button class="btn ghost" id="terug">Terug</button>`, { title: "Jouw opdracht", sub: K[o.kleur].naam, nav: false });
-  $("#flip").classList.add("open");
+  maakKaart($("#flip"), { open: true });
   $("#terug").onclick = route;
   $("#klaar").onclick = () => screenCijfer(o, c);
   if ($("#uitstel")) $("#uitstel").onclick = () => eenmalig(async () => {
