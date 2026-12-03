@@ -1,3 +1,4 @@
+import { taalKeuzeHtml, koppelTaalKeuze } from "./kern/i18n.js";
 import { esc, lokaalHtml } from "./kern/util.js";
 import { CARDS, KLEUREN, TALEN } from "./cards.js";
 import { maakKaart } from "./kern/kaart.js";
@@ -258,7 +259,7 @@ function bindBanners() {
 async function screenMeer() {
   const [ronde, open, custom] = [await getRonde(), await getOpen(), await DB.all("custom")];
   const nieuw = { kleur: "G", taal: "t" };
-  shell(`<button class="btn" id="uitleg">📖 Uitleg en spelregels</button>
+  shell(`<div class="panel" style="display:flex;justify-content:space-between;align-items:center"><b>🌐 Taal</b>${taalKeuzeHtml()}</div><button class="btn" id="uitleg">📖 Uitleg en spelregels</button>
     <div class="panel"><b>Ronde ${ronde}</b><p class="hint">Een nieuwe ronde zet de tellers weer op ${QUOTA.G}/${QUOTA.O}/${QUOTA.R}. Het logboek blijft.${open.length ? " Open opdrachten blijven staan." : ""}</p>
       <button class="btn ghost" id="ronde">Nieuwe ronde starten</button></div>
     <div class="panel"><b>💛 Eigen kaart</b><p class="hint" style="margin:4px 0">Let op: je partner kan eigen kaarten hier zien.</p>
@@ -274,7 +275,7 @@ async function screenMeer() {
       <button class="btn ghost" id="exp">⬇️ Back-up downloaden</button>
       <label class="btn ghost" style="text-align:center">⬆️ Back-up terugzetten<input id="imp" type="file" accept="application/json" hidden></label></div>
     <button class="btn ghost" id="reset" style="color:#C62828">Geleerde voorkeuren wissen</button>`, { title: "Meer", sub: "regels en beheer" });
-  $("#uitleg").onclick = screenUitleg;
+  koppelTaalKeuze(); $("#uitleg").onclick = screenUitleg;
   $$("[data-kl]").forEach((b) => (b.onclick = () => { nieuw.kleur = b.dataset.kl; $$("[data-kl]").forEach((x) => x.classList.toggle("on", x === b)); }));
   $$("[data-tl]").forEach((b) => (b.onclick = () => { nieuw.taal = b.dataset.tl; $$("[data-tl]").forEach((x) => x.classList.toggle("on", x === b)); }));
   $("#add").onclick = async () => {
