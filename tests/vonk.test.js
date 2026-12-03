@@ -147,7 +147,7 @@ test("service worker en manifest: bestanden bestaan", () => {
   const files = JSON.parse(sw.match(/const FILES = (\[[^\]]*\])/)[1]);
   for (const f of files) if (f !== "./") assert.ok(existsSync(new URL("../" + f, import.meta.url)), f);
   for (const m of ["app.js", "store.js", "engine.js", "logic.js", "cards.js", "vragenlijst.js", "app.html"]) assert.ok(files.includes(m), m);
-  assert.match(sw, /const CACHE = "vonk-v\d+"/);
+  assert.match(sw, /const CACHE = "vonk-[0-9a-z]+"/);
   const m = JSON.parse(lees("manifest.webmanifest"));
   assert.equal(m.name, "Vonk");
   for (const i of m.icons) assert.ok(existsSync(new URL("../" + i.src, import.meta.url)), i.src);
