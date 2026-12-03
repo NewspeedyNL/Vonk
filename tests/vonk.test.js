@@ -22,8 +22,10 @@ test("kaarten: geldige velden, unieke titels, genoeg per kleur voor twee spelers
   for (const k of KLEUREN) assert.ok(CARDS.filter((c) => c.kleur === k.id).length >= 2 * QUOTA[k.id], k.id);
 });
 
-test("kaarten: elke liefdestaal komt voor", () => {
-  for (const [t] of TALEN) assert.ok(CARDS.some((c) => c.taal === t), t);
+test("kaarten: minstens 250, en elke liefdestaal heeft er minstens 15", () => {
+  assert.ok(CARDS.length >= 250, `${CARDS.length}`);
+  for (const [t] of TALEN) assert.ok(CARDS.filter((c) => c.taal === t).length >= 15, t);
+  for (const k of KLEUREN) for (const [t] of TALEN) assert.ok(CARDS.some((c) => c.kleur === k.id && c.taal === t), `${k.id}${t}`);
 });
 
 // ---------- spelregels ----------

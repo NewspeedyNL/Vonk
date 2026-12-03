@@ -7,13 +7,16 @@ Een spel voor twee, op één telefoon: om de beurt trek je een geheime opdracht 
 **Live: https://vonk.gelukspoor.nl** · Familie: [Gelukspoor](https://github.com/NewspeedyNL/gelukspoor) en [Slaap](https://github.com/NewspeedyNL/slaap)
 
 ## Spelregels
-- 100 kaarten in drie kleuren: 🟢 **groen** (thuis, kids op bed), 🟠 **oranje** (overdag samen, zonder kids) en 🔴 **rood** (avond uit, met oppas).
+- 278 kaarten in drie kleuren (118 groen, 102 oranje, 58 rood): 🟢 **groen** (thuis, kids op bed), 🟠 **oranje** (overdag samen, zonder kids) en 🔴 **rood** (avond uit, met oppas).
 - Per persoon per ronde 20 groen, 20 oranje en 10 rood. Een nieuwe ronde start je via Meer.
 - De opdracht is **geheim**. Je plant een dag. Uitstellen mag **één keer, met één dag**.
 - **Eén joker per maand** om een kaart te ruilen.
 - Na afloop geeft de ander **1 tot 5 sterren**. Een 1 zet de kaart voor die persoon uit.
 
 De volledige uitleg staat in de app (Meer → Uitleg en spelregels) en in `uitleg.js`.
+
+## Onderzoek
+De kaarten zijn gebaseerd op relatieonderzoek naar nieuwe dingen samen doen, dankbaarheid, op elkaar ingaan en goed nieuws vieren. Zie [ONDERZOEK.md](ONDERZOEK.md).
 
 ## Hoe het leert
 Beide partners vullen op dezelfde telefoon een vragenlijst in: twee liefdestalen, interesses, wat liever niet en hoe ze tegenover verrassingen staan. Samen geven ze een budget op. Een kaart krijgt zijn gewicht van de **ontvanger**: de liefdestaal telt ×1,7 of ×1,4, een interesse ×1,4 en een "liever niet" maakt het gewicht 0. Elk cijfer past het gewicht aan voor die ontvanger, zowel per kaart als per kenmerk (kleur, liefdestaal, duur, tags).
