@@ -150,5 +150,10 @@ test("service worker en manifest: bestanden bestaan", () => {
   assert.equal(m.name, "Vonk");
   for (const i of m.icons) assert.ok(existsSync(new URL("../" + i.src, import.meta.url)), i.src);
   assert.match(lees("store.js"), /DB_NAAM = "vonk"/);
-  for (const f of ["index.html", "app.html", "privacy.html", "app.js", "manifest.webmanifest"]) assert.ok(!/gelukspoor|slaap/i.test(lees(f)), f);
+  for (const f of ["app.html", "privacy.html", "app.js", "manifest.webmanifest"]) assert.ok(!/gelukspoor|slaap/i.test(lees(f)), f);
+});
+
+test("eigen domein: CNAME en link naar de familie", () => {
+  assert.equal(lees("CNAME").trim(), "vonk.gelukspoor.nl");
+  assert.match(lees("index.html"), /https:\/\/gelukspoor\.nl\//);
 });
