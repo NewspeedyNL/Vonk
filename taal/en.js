@@ -137,7 +137,7 @@ export const UI = {
   "Vonk werkt volledig op je eigen apparaat. We hebben geen accounts en geen server die je gegevens ontvangt. We kunnen je antwoorden, je profiel en je logboek dus niet inzien.": "Vonk works entirely on your own device. We have no accounts and no server that receives your data. So we cannot see your answers, your profile or your log.",
   "Vonk – houd het vuurtje brandend": "Vonk – keep the fire burning", "Vonk – pagina niet gevonden": "Vonk – page not found",
   "Vraag {} van {}": "Question {} of {}", "Vraag": "Question",
-  "Vragen? Neem contact op via de GitHub-pagina van dit project.": "Questions? Get in touch via this project's GitHub page.",
+  "Vragen? Mail naar": "Questions? Email", "Mail ons": "Email us",
   "Vragenlijst opnieuw invullen": "Fill in the questionnaire again", "Vragenlijst opnieuw? Logboek en geleerde voorkeuren blijven.": "Questionnaire again? Log and learned preferences stay.",
   "Vul het aantal minuten in.": "Fill in the number of minutes.", "Vul je naam in.": "Fill in your name.", "Vul titel en opdracht in.": "Fill in title and task.",
   "Waar {} blij van wordt": "What makes {} happy", "Wanneer ga je dit doen?": "When are you going to do this?", "Wat is Vonk?": "What is Vonk?",
