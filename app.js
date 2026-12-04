@@ -2,7 +2,8 @@ import { taalKeuzeHtml, koppelTaalKeuze } from "./kern/i18n.js";
 import { esc, lokaalHtml } from "./kern/util.js";
 import { CARDS, KLEUREN, TALEN } from "./cards.js";
 import { maakKaart } from "./kern/kaart.js";
-import { gewichten, verwerkCijfer } from "./engine.js";
+import { gewichten, verwerkCijfer, niveauVan, standaardPlafond } from "./engine.js";
+import { nieuwComfort, inComfortWeek, maxNiveau, grensNodig, verwerkGrens, grensUitstellen, combineerGrens, checkNodig, verwerkCheck, uitdagingMogelijk, antwoordAanbod, uitdagingGetrokken, uitdagingNiveau, verwerkUitdaging, kiesVoorbeelden, kiesAlternatieven, COMFORT_DAGEN } from "./kern/comfort.js";
 import { DB, kvGet, kvSet } from "./store.js";
 import { VRAGEN, titel, volgende, voortgang, antwoordFout, profiel as maakProfiel } from "./vragenlijst.js";
 import { QUOTA, ander, isoDag, plusDagen, resterend, jokersOver, magUitstellen, uitstellen, teLaat, kiesKaart, stats, validBackup, backupNodig } from "./logic.js";
@@ -19,6 +20,12 @@ const allCards = async () => [...CARDS, ...(await DB.all("custom"))];
 const getOpen = () => kvGet("open", []);
 const getRonde = () => kvGet("ronde", 1);
 const getLearned = () => kvGet("learned", { A: {}, B: {} });
+async function getComfort() {
+  let c = await kvGet("comfort", null);
+  if (!c) { c = nieuwComfort(new Date(), await DB.all("logs")); await kvSet("comfort", c); }
+  return c;
+}
+const setComfort = (c) => kvSet("comfort", c);
 let tab = "spel";
 let bezig = false;
 const eenmalig = async (fn) => { if (bezig) return; bezig = true; try { await fn(); } finally { bezig = false; } };
@@ -52,7 +59,7 @@ function screenWelkom() {
 
 function screenVraag(a, hist) {
   const q = volgende(a);
-  if (!q) return eenmalig(async () => { await kvSet("profiel", maakProfiel(a)); tab = "spel"; route(); });
+  if (!q) return eenmalig(async () => { await kvSet("profiel", maakProfiel(a)); tab = "spel"; grensNodig(await getComfort()) ? screenGrens() : route(); });
   if (q.id === "B_naam" && !a._wissel) {
     shell(`<div class="center"><div style="font-size:54px">📱➡️</div><p><b>Klaar, ${esc(a.A_naam)}!</b></p><p>Geef de telefoon aan je partner. Niet meekijken bij elkaars antwoorden.</p></div>
       <button class="btn gold" id="ok">Ik ben de partner, verder</button>`, { title: "Wisselen", sub: "nu de ander", nav: false });
@@ -83,7 +90,8 @@ function screenVraag(a, hist) {
 async function screenSpel() {
   const p = await getProfiel(); if (!p) return screenWelkom();
   const [logs, open, ronde, jokers, banners] = [await DB.all("logs"), await getOpen(), await getRonde(), await kvGet("jokers", []), await bannersHtml()];
-  shell(banners + ["A", "B"].map((x) => `<div class="panel"><b>${esc(naam(p, x))}</b> <span class="hint">trekt voor ${esc(naam(p, ander(x)))}</span>
+  const comfortHtml = await comfortPanels(p, logs);
+  shell(banners + comfortHtml + ["A", "B"].map((x) => `<div class="panel"><b>${esc(naam(p, x))}</b> <span class="hint">trekt voor ${esc(naam(p, ander(x)))}</span>
       <div class="opts">${KLEUREN.map((k) => `<span class="chip" style="color:${k.kleur};border-color:${k.kleur}55">${k.icoon} nog ${resterend(x, k.id, logs, open, ronde)}/${QUOTA[k.id]}</span>`).join("")}
         <span class="chip" style="color:var(--grey);border-color:#ddd">🃏 joker: ${jokersOver(x, jokers)}</span></div>
       <button class="btn gold" data-trek="${x}">🔥 ${esc(naam(p, x))} trekt een kaart</button></div>`).join("") +
@@ -91,7 +99,7 @@ async function screenSpel() {
         <div class="dot" style="background:${K[o.kleur].kleur}22">${K[o.kleur].icoon}</div>
         <div><b>Van ${esc(naam(p, o.door))}</b><div class="d">${fmtDag(o.gepland)}${o.uitgesteld ? " · uitgesteld" : ""}${teLaat(o) ? " · <b class='down'>te laat</b>" : ""}</div></div><span class="delta">›</span></div>`).join("")}</div>` : ""),
   { sub: `ronde ${ronde}` });
-  bindBanners();
+  bindBanners(); bindComfort();
   $$("[data-trek]").forEach((b) => (b.onclick = () => screenKleur(b.dataset.trek)));
   $$("[data-open]").forEach((b) => (b.onclick = () => screenWieBenJij(open.find((o) => o.id === b.dataset.open))));
 }
@@ -117,10 +125,18 @@ async function screenNietKijken(door, kleur, joker = null) {
 /** joker = { vervangt: open-item, skip: [nrs] } bij ruilen. */
 async function trek(door, kleur, joker = null) {
   const [p, logs, open, learned, cards] = [await getProfiel(), await DB.all("logs"), await getOpen(), await getLearned(), await allCards()];
-  const ontvanger = ander(door);
-  const weights = gewichten(cards, p.personen[ontvanger], p.samen, learned[ontvanger]);
-  const c = kiesKaart(cards, { kleur, weights, gedaan: logs.filter((l) => l.door === door).map((l) => l.nr), bezet: open.map((o) => o.nr), skip: joker?.skip || [] });
-  if (!c) { alert("Geen kaart meer beschikbaar in deze kleur."); return route(); }
+  const ontvanger = ander(door); const comfort = await getComfort(); const sp = standaardPlafond(p);
+  const opts = { kleur, gedaan: logs.filter((l) => l.door === door).map((l) => l.nr), bezet: open.map((o) => o.nr), skip: joker?.skip || [] };
+  const un = uitdagingNiveau(comfort, sp);
+  if (un) {
+    const w = gewichten(cards, p.personen[ontvanger], p.samen, learned[ontvanger], un);
+    for (const k of cards) if (niveauVan(k) !== un) w[k.nr] = 0;
+    const u = kiesKaart(cards, { ...opts, weights: w });
+    if (u) return showCard(u, door, { ...(joker || {}), uitdaging: un });
+  }
+  const weights = gewichten(cards, p.personen[ontvanger], p.samen, learned[ontvanger], maxNiveau(comfort, new Date(), sp));
+  const c = kiesKaart(cards, { ...opts, weights });
+  if (!c) { alert(inComfortWeek(comfort) ? "In de eerste week zijn er geen kaarten meer in deze kleur. Kies een andere kleur." : "Geen kaart meer beschikbaar in deze kleur."); return route(); }
   showCard(c, door, joker);
 }
 
@@ -132,17 +148,18 @@ const kaartHtml = (c, extra = "") => { const k = K[c.kleur];
       <div class="chips">${[c.min >= 120 ? `${Math.round(c.min / 60)} uur` : `${c.min} min`, ["gratis", "tot €25", "tot €75", "€75+"][c.budgetNiv], "nodig: " + c.nodig].map((t) => `<span class="chip" style="color:${k.kleur};border-color:${k.kleur}55">${esc(t)}</span>`).join("")}</div></div></div></div>`; };
 
 async function showCard(c, door, joker) {
-  const jokers = await kvGet("jokers", []);
   const vandaag = isoDag(new Date());
   shell(`${kaartHtml(c)}<div id="acts" style="visibility:hidden"><div class="panel"><b>Wanneer ga je dit doen?</b>
       <div class="opts"><button data-d="${vandaag}">Vandaag</button><button data-d="${plusDagen(vandaag, 1)}">Morgen</button></div>
       <label class="l">Of kies een dag</label><input type="date" id="dag" min="${vandaag}" max="${plusDagen(vandaag, 30)}" style="width:100%;padding:12px;border:1.5px solid #ddd;border-radius:12px;font:15px system-ui"></div>
-    ${jokersOver(door, jokers) ? `<button class="btn ghost" id="joker">🃏 Joker: ruil deze kaart (1 per maand)</button>` : `<p class="hint center">Je joker van deze maand is op.</p>`}</div>`,
+    ${joker?.uitdaging ? `<div class="panel hint">⚡ Uitdaging: deze kaart is spannender dan jullie gewend zijn.</div>` : ""}
+    <button class="btn ghost" id="wissel">🔄 Andere kaart (nog niet gepland, kost geen joker)</button></div>`,
   { title: "Jouw opdracht", sub: "geheim", nav: false });
   maakKaart($("#flip"), { onOpen: () => ($("#acts").style.visibility = "visible") });
   const plan = (dag) => eenmalig(async () => {
     if (!dag) return;
-    const item = { id: "o" + Date.now(), nr: c.nr, kleur: c.kleur, door, gepland: dag, uitgesteld: false, getrokken: new Date().toISOString() };
+    const item = { id: "o" + Date.now(), nr: c.nr, kleur: c.kleur, door, gepland: dag, uitgesteld: false, getrokken: new Date().toISOString(), ...(joker?.uitdaging ? { uitdaging: joker.uitdaging } : {}) };
+    if (joker?.uitdaging) await setComfort(uitdagingGetrokken(await getComfort()));
     const open = (await getOpen()).filter((o) => o.id !== joker?.vervangt?.id);
     await kvSet("open", [...open, item]);
     shell(`<div class="center"><div style="font-size:54px">🔥</div><p>Gepland op <b>${fmtDag(dag)}</b>. Mondje dicht!</p></div><button class="btn gold" id="ok">Klaar</button>`, { title: "Gepland", sub: K[c.kleur].naam, nav: false });
@@ -150,11 +167,76 @@ async function showCard(c, door, joker) {
   });
   $$("[data-d]").forEach((b) => (b.onclick = () => plan(b.dataset.d)));
   $("#dag").onchange = (e) => plan(e.target.value);
-  if ($("#joker")) $("#joker").onclick = () => eenmalig(async () => {
-    if (!confirm("Je joker van deze maand inzetten?")) return;
-    await kvSet("jokers", [...(await kvGet("jokers", [])), { door, datum: new Date().toISOString(), nr: c.nr }]);
-    trek(door, c.kleur, { vervangt: joker?.vervangt, skip: [...(joker?.skip || []), c.nr] });
-  });
+  $("#wissel").onclick = () => trek(door, c.kleur, { vervangt: joker?.vervangt, skip: [...(joker?.skip || []), c.nr] });
+}
+
+// ---------- comfortzone ----------
+const NIV_ANTW = [["ja", "✅ Ja"], ["later", "🤔 Later"], ["nee", "❌ Nee"]];
+const miniKaart = (c, extra = "") => { const k = K[c.kleur];
+  return `<div class="panel" style="border-left:6px solid ${k.kleur}"><small class="d">${k.icoon} ${k.naam} · ${esc(TAAL[c.taal] || "")}</small><br><b>${esc(c.titel)}</b>
+    <p style="margin:6px 0">${esc(c.opdracht)}</p>${extra}</div>`; };
+
+/** Grens-check samen: drie voorbeeldkaarten, allebei zeggen of het past. Het voorzichtigste antwoord telt. */
+async function screenGrens() {
+  const p = await getProfiel(); if (!p) return route();
+  const cards = await allCards();
+  const w = Object.fromEntries(cards.map((c) => [c.nr, Math.min(...["A", "B"].map((x) => gewichten([c], p.personen[x], p.samen, {})[c.nr]))]));
+  const vb = kiesVoorbeelden(cards, niveauVan, { weights: w });
+  const antw = { A: { 1: "ja" }, B: { 1: "ja" } };
+  const render = () => {
+    shell(`<div class="panel"><b>Wat past bij jullie?</b><p class="hint" style="margin:6px 0">Bekijk samen drie voorbeelden: vertrouwd, wat spannender en bijzonder.
+      <b>Deze hoeven jullie niet te doen.</b> Zo weet Vonk hoe ver kaarten mogen gaan. Het voorzichtigste antwoord telt. De eerste week krijgen jullie hoe dan ook vertrouwde kaarten.</p></div>
+      ${vb.map((c, i) => (!c ? "" : i === 0 ? miniKaart(c, `<div class="hint">🌱 Vertrouwd: zo zien de eerste kaarten eruit.</div>`) : miniKaart(c, ["A", "B"].map((x) =>
+        `<b style="display:block;margin-top:8px">${esc(naam(p, x))}: zou je dit willen?</b><div class="opts">${NIV_ANTW.map(([v, l]) =>
+        `<button data-p="${x}" data-n="${i + 1}" data-a="${v}" class="${antw[x][i + 1] === v ? "on" : ""}">${l}</button>`).join("")}</div>`).join("")))).join("")}
+      <button class="btn gold" id="ok">Klaar</button><button class="btn ghost" id="later">Nu niet, later vragen</button>`, { title: "Grens-check", sub: "samen, 1 minuut", nav: false });
+    $$("[data-p]").forEach((b) => (b.onclick = () => { const y = scrollY; antw[b.dataset.p][b.dataset.n] = b.dataset.a; render(); scrollTo(0, y); }));
+    $("#ok").onclick = () => eenmalig(async () => {
+      if (vb.some((c, i) => c && i > 0 && (!antw.A[i + 1] || !antw.B[i + 1]))) return alert("Geef allebei bij elk voorbeeld een antwoord.");
+      await setComfort(verwerkGrens(await getComfort(), combineerGrens(antw.A, antw.B))); tab = "spel"; route();
+    });
+    $("#later").onclick = () => eenmalig(async () => { await setComfort(grensUitstellen(await getComfort())); tab = "spel"; route(); });
+  };
+  render();
+}
+
+/** "Niet ons ding": drie voorbeelden met een andere liefdestaal. Wat jullie kiezen, komt vaker (voor allebei). */
+async function screenAlternatieven() {
+  const [p, cards, logs, comfort] = [await getProfiel(), await allCards(), await DB.all("logs"), await getComfort()];
+  const alt = kiesAlternatieven(cards.filter((c) => c.nr < 1000), niveauVan, (c) => c.taal, { vermijd: logs.map((l) => l.taal), max: maxNiveau(comfort, new Date(), standaardPlafond(p)) });
+  shell(`<div class="panel"><b>Dan iets anders</b><p class="hint" style="margin:6px 0">Welke spreekt jullie aan? Dat soort kaarten komt daarna vaker. Het blijft een verrassing wie wat trekt.</p></div>
+    ${alt.map((c, i) => miniKaart(c, `<button class="btn ghost" data-alt="${i}" style="margin-top:8px">Meer zoals deze</button>`)).join("")}
+    <button class="btn ghost" id="terug">Geen van deze</button>`, { title: "Andere soort", sub: "samen kiezen", nav: false });
+  $$("[data-alt]").forEach((b) => (b.onclick = () => eenmalig(async () => {
+    const c = alt[+b.dataset.alt]; const L = await getLearned(); const t = `taal:${c.taal}`;
+    for (const x of ["A", "B"]) { const l = L[x] || {}; L[x] = { ...l, tag: { ...(l.tag || {}), [t]: Math.min(3, Math.round((l.tag?.[t] ?? 1) * 1.3 * 1000) / 1000) } }; }
+    await kvSet("learned", L); tab = "spel"; route();
+  })));
+  $("#terug").onclick = route;
+}
+
+async function comfortPanels(p, logs) {
+  const c = await getComfort(); const sp = standaardPlafond(p);
+  if (grensNodig(c)) return `<div class="panel" style="border-left:6px solid var(--gold)"><b>Grens-check samen (1 minuut)</b>
+    <p class="hint" style="margin:6px 0">Bekijk samen drie voorbeeldkaarten en zeg allebei wat past. Zo gaat Vonk nooit verder dan jullie willen.</p><button class="btn ghost" id="c-grens">Doe de grens-check</button></div>`;
+  if (checkNodig(c, logs.length)) return `<div class="panel" style="border-left:6px solid var(--gold)"><b>Past dit bij jullie?</b>
+    <p class="hint" style="margin:6px 0">Jullie deden ${logs.length} kaarten. Hoe bevalt het tot nu toe?</p>
+    <div class="opts"><button data-chk="ja">👍 Ja, ga zo door</button><button data-chk="makkelijk">🚀 Te makkelijk</button><button data-chk="niet">🙅 Niet ons ding</button></div></div>`;
+  if (uitdagingMogelijk(c, new Date(), sp)) return `<div class="panel" style="border-left:6px solid var(--gold)"><b>Zin in een uitdaging?</b>
+    <p class="hint" style="margin:6px 0">Zeggen jullie allebei ja? Dan is de volgende kaart die iemand trekt iets spannender. Bevalt hij (4 of 5 sterren), dan komen zulke kaarten vaker.</p>
+    <div class="opts"><button data-uit="1">⚡ Allebei ja</button><button data-uit="0">Nu even niet</button></div></div>`;
+  if (c.uitdagingOpen) return `<div class="panel hint">⚡ De volgende kaart is een uitdaging.</div>`;
+  if (inComfortWeek(c)) { const d = Math.max(1, Math.ceil(COMFORT_DAGEN - (Date.now() - new Date(c.start)) / 864e5));
+    return `<div class="panel hint">🌱 Jullie eerste week: vertrouwde kaarten. Over ${d} dag${d === 1 ? "" : "en"} komt er meer bij.</div>`; }
+  return "";
+}
+function bindComfort() {
+  if ($("#c-grens")) $("#c-grens").onclick = screenGrens;
+  $$("[data-chk]").forEach((b) => (b.onclick = () => eenmalig(async () => {
+    await setComfort(verwerkCheck(await getComfort(), b.dataset.chk));
+    b.dataset.chk === "niet" ? screenAlternatieven() : route();
+  })));
+  $$("[data-uit]").forEach((b) => (b.onclick = () => eenmalig(async () => { await setComfort(antwoordAanbod(await getComfort(), b.dataset.uit === "1")); route(); })));
 }
 
 // ---------- open opdracht ----------
@@ -204,6 +286,7 @@ async function screenCijfer(o, c) {
       await DB.put("logs", { nr: c.nr, kleur: c.kleur, taal: c.taal, titel: c.titel, door: o.door, voor, score, notitie: $("#not").value.trim(),
         gepland: o.gepland, uitgesteld: o.uitgesteld, datum: new Date().toISOString(), ronde: await getRonde() });
       const L = await getLearned(); L[voor] = verwerkCijfer(L[voor] || {}, c, score); await kvSet("learned", L);
+      if (o.uitdaging) await setComfort(verwerkUitdaging(await getComfort(), o.uitdaging, score >= 4, new Date(), standaardPlafond(p)));
       await kvSet("open", (await getOpen()).filter((x) => x.id !== o.id));
       shell(`<div class="center"><div style="font-size:54px">${score >= 4 ? "❤️‍🔥" : score >= 3 ? "🔥" : "🕯️"}</div><div class="big">${sterren(score)}</div>
         <p>${score <= 1 ? "Deze kaart komt niet meer terug." : "Vonk onthoudt wat werkt."}</p></div><button class="btn gold" id="ok2">Klaar</button>`, { title: "Opgeslagen", sub: c.titel, nav: false });
@@ -271,6 +354,7 @@ async function screenMeer() {
       ${custom.map((c) => `<div class="log" style="margin-top:10px"><div class="dot" style="background:${K[c.kleur].kleur}22">${K[c.kleur].icoon}</div><div><b>${esc(c.titel)}</b><div class="d">${esc(TAAL[c.taal])}</div></div>
         <button class="btn ghost small delta" data-delc="${c.nr}">✕</button></div>`).join("")}</div>
     <button class="btn ghost" id="vragen">Vragenlijst opnieuw invullen</button>
+    <button class="btn ghost" id="grens">Grens-check opnieuw doen</button>
     <div class="panel"><b>Back-up</b><div class="hint">Alles staat alleen op deze telefoon.</div>
       <button class="btn ghost" id="exp">⬇️ Back-up downloaden</button>
       <label class="btn ghost" style="text-align:center">⬆️ Back-up terugzetten<input id="imp" type="file" accept="application/json" hidden></label></div>
@@ -288,12 +372,13 @@ async function screenMeer() {
   $$("[data-delc]").forEach((b) => (b.onclick = async () => { if (confirm("Eigen kaart verwijderen?")) { await DB.del("custom", +b.dataset.delc); route(); } }));
   $("#ronde").onclick = async () => { if (confirm(`Ronde ${ronde + 1} starten?`)) { await kvSet("ronde", ronde + 1); tab = "spel"; route(); } };
   $("#vragen").onclick = () => { if (confirm("Vragenlijst opnieuw? Logboek en geleerde voorkeuren blijven.")) screenVraag({}, []); };
+  $("#grens").onclick = screenGrens;
   $("#exp").onclick = exportBackup;
   $("#imp").onchange = (e) => importBackup(e.target.files[0]);
   $("#reset").onclick = async () => { if (confirm("Alles wat Vonk geleerd heeft wissen? Het logboek blijft.")) { await kvSet("learned", { A: {}, B: {} }); route(); } };
 }
 
-const KV = ["profiel", "learned", "open", "ronde", "jokers"];
+const KV = ["profiel", "learned", "open", "ronde", "jokers", "comfort"];
 async function exportBackup() {
   const data = { app: "vonk", versie: 1, datum: new Date().toISOString(), logs: await DB.all("logs"), custom: await DB.all("custom") };
   for (const k of KV) data[k] = await kvGet(k, null);

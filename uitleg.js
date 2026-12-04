@@ -9,7 +9,7 @@ export const UITLEG = [
     <li>🟢 <b>Groen</b>: thuis, als de kinderen op bed liggen. 🟠 <b>Oranje</b>: overdag samen, zonder kinderen. 🔴 <b>Rood</b>: een avond uit, met oppas.</li>
     <li>Je opdracht is <b>geheim</b>. Alleen jij ziet hem.</li>
     <li>Je kiest zelf een dag. <b>Uitstellen mag één keer, met één dag.</b></li>
-    <li>Je hebt <b>${JOKERS_PER_MAAND} joker per maand</b> om een kaart te ruilen voor een andere van dezelfde kleur.</li>
+    <li>Je hebt <b>${JOKERS_PER_MAAND} joker per maand</b> om een geplande kaart te ruilen voor een andere van dezelfde kleur. Nog niet gepland? Dan kun je gratis een andere kaart trekken.</li>
     <li>Na afloop geeft de ander <b>1 tot 5 sterren</b>. Een 1 betekent: deze kaart nooit meer voor mij.</li></ul>` },
   { titel: "Beginnen", html: `<ol>
     <li>Persoon 1 vult de vragenlijst in: naam, hoe je je geliefd voelt (kies er 2), waar je blij van wordt, wat liever niet en hoe je tegenover verrassingen staat.</li>
@@ -18,8 +18,13 @@ export const UITLEG = [
   { titel: "Een kaart trekken", html: `<ol>
     <li>Tik op <b>[naam] trekt een kaart</b> en kies een kleur. Het getal laat zien hoeveel je er deze ronde nog hebt.</li>
     <li>Zorg dat je partner niet meekijkt en tik op <b>laat zien</b>. Tik op de kaart om hem om te draaien.</li>
-    <li>Kies een dag: vandaag, morgen of een datum tot 30 dagen vooruit. Of zet je joker in om te ruilen.</li></ol>
+    <li>Kies een dag: vandaag, morgen of een datum tot 30 dagen vooruit. Past de kaart niet? Tik op <b>Andere kaart</b>.</li></ol>
     <p class="hint">Vonk kiest kaarten die passen bij je partner: de liefdestaal, de interesses en wat hij of zij liever niet wil. Kaarten die je al deed komen pas terug als de rest op is.</p>` },
+  { titel: "Rustig beginnen", html: `<ul>
+    <li><b>Eerste week:</b> alleen vertrouwde kaarten. Spannendere kaarten komen daarna.</li>
+    <li><b>Grens-check:</b> jullie bekijken samen drie voorbeeldkaarten en zeggen allebei wat past. Het voorzichtigste antwoord telt. Opnieuw doen kan via Meer.</li>
+    <li>Na 3 kaarten vraagt Vonk of het bij jullie past. Te makkelijk? Dan komt er eerder meer bij. Niet jullie ding? Dan kiezen jullie een ander soort kaart.</li>
+    <li><b>Uitdaging:</b> af en toe vraagt Vonk of jullie zin hebben in een spannendere kaart. Krijgt die 4 of 5 sterren, dan komen zulke kaarten vaker.</li></ul>` },
   { titel: "Je opdracht doen", html: `<p>Onder <b>Geheime opdrachten</b> zie je van wie een opdracht is en wanneer, maar niet wat. Tik erop en bevestig wie je bent om hem te zien. Daar kun je:</p>
     <ul><li><b>Gedaan</b> tikken: geef de telefoon aan je partner voor het cijfer.</li>
     <li><b>Uitstellen</b> naar de volgende dag. Dat kan één keer per kaart.</li>

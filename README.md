@@ -10,7 +10,8 @@ Een spel voor twee, op één telefoon: om de beurt trek je een geheime opdracht 
 - 278 kaarten in drie kleuren (118 groen, 102 oranje, 58 rood): 🟢 **groen** (thuis, kids op bed), 🟠 **oranje** (overdag samen, zonder kids) en 🔴 **rood** (avond uit, met oppas).
 - Per persoon per ronde 20 groen, 20 oranje en 10 rood. Een nieuwe ronde start je via Meer.
 - De opdracht is **geheim**. Je plant een dag. Uitstellen mag **één keer, met één dag**.
-- **Eén joker per maand** om een kaart te ruilen.
+- **Eén joker per maand** om een geplande kaart te ruilen. Nog niet gepland: gratis een andere kaart.
+- **Rustig beginnen** (`kern/comfort.js`, `niveauVan` in `engine.js`): eerste week alleen vertrouwde kaarten (niveau 1); samen een grens-check met 3 voorbeeldkaarten (voorzichtigste antwoord telt); na 3 kaarten "Past dit bij jullie?"; daarna af en toe een uitdaging die bij 4-5 sterren het plafond verhoogt.
 - Na afloop geeft de ander **1 tot 5 sterren**. Een 1 zet de kaart voor die persoon uit.
 
 De volledige uitleg staat in de app (Meer → Uitleg en spelregels) en in `uitleg.js`.
