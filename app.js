@@ -1,3 +1,4 @@
+import { tel } from "./kern/teller.js";
 import { taalKeuzeHtml, koppelTaalKeuze } from "./kern/i18n.js";
 import { esc, lokaalHtml } from "./kern/util.js";
 import { CARDS, KLEUREN, TALEN } from "./cards.js";
@@ -59,7 +60,7 @@ function screenWelkom() {
 
 function screenVraag(a, hist) {
   const q = volgende(a);
-  if (!q) return eenmalig(async () => { await kvSet("profiel", maakProfiel(a)); tab = "spel"; grensNodig(await getComfort()) ? screenGrens() : route(); });
+  if (!q) return eenmalig(async () => { await kvSet("profiel", maakProfiel(a)); tel("vragenlijst-klaar"); tab = "spel"; grensNodig(await getComfort()) ? screenGrens() : route(); });
   if (q.id === "B_naam" && !a._wissel) {
     shell(`<div class="center"><div style="font-size:54px">📱➡️</div><p><b>Klaar, ${esc(a.A_naam)}!</b></p><p>Geef de telefoon aan je partner. Niet meekijken bij elkaars antwoorden.</p></div>
       <button class="btn gold" id="ok">Ik ben de partner, verder</button>`, { title: "Wisselen", sub: "nu de ander", nav: false });
@@ -283,7 +284,7 @@ async function screenCijfer(o, c) {
     $("#terug").onclick = () => screenOpen(o);
     $("#ok").onclick = () => eenmalig(async () => {
       if (!score) return alert("Geef eerst een cijfer.");
-      await DB.put("logs", { nr: c.nr, kleur: c.kleur, taal: c.taal, titel: c.titel, door: o.door, voor, score, notitie: $("#not").value.trim(),
+      tel("kaart-klaar"); await DB.put("logs", { nr: c.nr, kleur: c.kleur, taal: c.taal, titel: c.titel, door: o.door, voor, score, notitie: $("#not").value.trim(),
         gepland: o.gepland, uitgesteld: o.uitgesteld, datum: new Date().toISOString(), ronde: await getRonde() });
       const L = await getLearned(); L[voor] = verwerkCijfer(L[voor] || {}, c, score); await kvSet("learned", L);
       if (o.uitdaging) await setComfort(verwerkUitdaging(await getComfort(), o.uitdaging, score >= 4, new Date(), standaardPlafond(p)));
