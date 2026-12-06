@@ -1,4 +1,4 @@
-const CACHE = "vonk-92ed407cfc";
+const CACHE = "vonk-6fe699f681";
 const FILES = ["./", "index.html", "app.html", "app.js", "kern/kaart.js", "kern/kaart.css", "kern/basis.css", "kern/store.js", "kern/util.js", "kern/teller.js", "kern/doneer.js", "kern/comfort.js", "kern/i18n.js", "kern/taal-en.js", "taal/start.js", "taal/en.js", "taal/en-kaarten.js", "store.js", "logic.js", "uitleg.js", "cards.js", "engine.js", "vragenlijst.js", "privacy.html", "manifest.webmanifest", "icons/icon-192.png", "icons/icon-512.png", "icons/logo.svg", "icons/apple-touch-icon.png"];
 self.addEventListener("install", (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES))); self.skipWaiting(); });
 self.addEventListener("activate", (e) => {
