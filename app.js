@@ -1,4 +1,5 @@
 import { tel } from "./kern/teller.js";
+import { doneerHtml } from "./kern/doneer.js";
 import { taalKeuzeHtml, koppelTaalKeuze } from "./kern/i18n.js";
 import { esc, lokaalHtml } from "./kern/util.js";
 import { CARDS, KLEUREN, TALEN } from "./cards.js";
@@ -359,7 +360,8 @@ async function screenMeer() {
     <div class="panel"><b>Back-up</b><div class="hint">Alles staat alleen op deze telefoon.</div>
       <button class="btn ghost" id="exp">⬇️ Back-up downloaden</button>
       <label class="btn ghost" style="text-align:center">⬆️ Back-up terugzetten<input id="imp" type="file" accept="application/json" hidden></label></div>
-    <button class="btn ghost" id="reset" style="color:#C62828">Geleerde voorkeuren wissen</button>`, { title: "Meer", sub: "regels en beheer" });
+    <button class="btn ghost" id="reset" style="color:#C62828">Geleerde voorkeuren wissen</button>
+    ${doneerHtml((await DB.all("logs")).length)}`, { title: "Meer", sub: "regels en beheer" });
   koppelTaalKeuze(); $("#uitleg").onclick = screenUitleg;
   $$("[data-kl]").forEach((b) => (b.onclick = () => { nieuw.kleur = b.dataset.kl; $$("[data-kl]").forEach((x) => x.classList.toggle("on", x === b)); }));
   $$("[data-tl]").forEach((b) => (b.onclick = () => { nieuw.taal = b.dataset.tl; $$("[data-tl]").forEach((x) => x.classList.toggle("on", x === b)); }));
